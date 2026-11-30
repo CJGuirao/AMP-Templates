@@ -82,6 +82,17 @@ NO_SOURCES = {
 
 DISCORD_LIMIT = 2000
 
+# Added at the end of every answer the local model wrote (DeepSeek unavailable or not configured).
+LOCAL_MARK = "|| generated with localmodel ||"
+
+
+def used_local_model(llm) -> bool:
+    """True if the reply just received came from the local model rather than DeepSeek."""
+    last = getattr(llm, "last_provider", None)
+    if callable(last):
+        return last() == "local"
+    return isinstance(llm, LLM)  # plain local client: every reply is local
+
 
 @dataclass
 class Answer:
@@ -198,7 +209,15 @@ async def answer_question(llm: LLM, question: str, sources: list[Source],
                                    max_tokens=700, temperature=0.3 if relaxed else 0.1)
     except LLMError:
         return Answer(False, NO_SOURCES[lang], [])
+    if used_local_model(llm):
+        ans = await _answer_from(data, lang, sources, max_chars - len(LOCAL_MARK) - 2, relaxed)
+        if ans.ok:
+            ans.text = f"{ans.text}\n\n{LOCAL_MARK}"
+        return ans
+    return await _answer_from(data, lang, sources, max_chars, relaxed)
 
+
+async def _answer_from(data: dict, lang: str, sources: list[Source], max_chars: int, relaxed: bool) -> Answer:
     body = str(data.get("answer") or "").strip()
     if data.get("answerable") is not True or not body:
         return Answer(False, NO_SOURCES[lang], [])

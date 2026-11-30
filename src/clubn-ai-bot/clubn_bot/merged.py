@@ -179,5 +179,6 @@ def run(cfg: Config, token: str) -> None:
 
     Path(cfg.data_dir / "data").mkdir(parents=True, exist_ok=True)
     pipeline = Pipeline(cfg)  # its model client is shared with the AI chain's local step
-    client, _, _ = build(cfg, token, local_llm=pipeline.llm, pipeline=pipeline)
+    local = getattr(pipeline.llm, "local", pipeline.llm)  # never DeepSeek twice: the chain already tries it
+    client, _, _ = build(cfg, token, local_llm=local, pipeline=pipeline)
     client.run(token, log_handler=None)
