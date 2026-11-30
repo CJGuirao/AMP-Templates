@@ -13,6 +13,12 @@ from .llm import LLM
 from .moderation import Moderator
 from .retrieval import Retriever
 
+BLOCKED = {
+    "es": "He preparado una respuesta, pero no ha pasado la revisión automática antes de publicarse. "
+          "Prueba a reformular la petición.",
+    "en": "I wrote an answer, but it didn't pass the automatic check before posting. Try rephrasing.",
+}
+
 REFUSAL = {
     "es": "No puedo responder a esto en el servidor.",
     "en": "I can't answer this on the server.",
@@ -66,7 +72,8 @@ class Pipeline:
         rules = rules_path.read_text(encoding="utf-8") if rules_path.exists() else ""
         if cfg.moderation.rules_text:
             rules = (rules + "\n" + cfg.moderation.rules_text.replace("\\n", "\n")).strip()
-        self.moderator = Moderator(cfg.moderation, self.llm, rules)
+        self.moderator = Moderator(cfg.moderation, self.llm, rules,
+                                   persona=f"{cfg.llm.system_prompt}\n{cfg.llm.personality}")
         self.retriever = retriever or Retriever(cfg.search, cfg.path(cfg.search.knowledge_dir))
         self.audit_path = cfg.path(cfg.audit_log)
         self.audit_path.parent.mkdir(parents=True, exist_ok=True)
@@ -143,7 +150,7 @@ class Pipeline:
         if not ans.ok:
             res = Result("no_sources", public_text=NO_SOURCES[lang], category="ok")
         elif not await self.moderator.check_answer(question, ans.text):
-            res = Result("refused", private_text=REFUSAL[lang], category="output_blocked",
+            res = Result("refused", private_text=BLOCKED[lang], category="output_blocked",
                          reason="answer failed output check", sources=ans.sources)
         else:
             res = Result("answered", public_text=ans.text, category="ok", sources=ans.sources)

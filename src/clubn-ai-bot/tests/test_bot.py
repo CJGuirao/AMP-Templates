@@ -673,3 +673,27 @@ def test_relaxed_pipeline_answers_general_question(tmp_path):
     cfg = load_config({"CLUBN_DATA_DIR": str(tmp_path), "CLUBN_COOLDOWN_S": "0"})
     res = asyncio.run(Pipeline(cfg, llm=llm, retriever=FakeRetriever([])).handle(1, "¿Cómo empiezo a hacer streaming en Twitch?"))
     assert res.status == "answered" and "OBS" in res.public_text and "sin fuentes del club" in res.public_text
+
+
+# ---------- writing tasks and the configured persona ----------
+
+def test_checks_know_writing_tasks_and_the_persona(tmp_path):
+    llm = FakeLLM("ok", {"answerable": True, "basis": "general",
+                         "answer": "Orden del día:\n1. Horarios\n2. Juegos\n3. Overlay\n4. Redes y web. "
+                                   "¡Una limosna para un exleproso!", "sources_used": []}, "allow")
+    (tmp_path / "rules.md").write_text("1. Respeto.\n", encoding="utf-8")
+    cfg = load_config({"CLUBN_DATA_DIR": str(tmp_path), "CLUBN_COOLDOWN_S": "0",
+                       "CLUBN_PERSONALITY": "Fulgencio, exleproso, siempre pide limosna"})
+    res = asyncio.run(Pipeline(cfg, llm=llm, retriever=FakeRetriever([])).handle(
+        1, "Crea el orden del día para una reunión de creadores que preparan un evento"))
+    assert res.status == "answered" and "Overlay" in res.public_text
+    judge, _, check = llm.calls
+    assert "agenda" in judge[0]["content"]
+    assert "pide limosna" in check[0]["content"] and "persona" in check[0]["content"].lower()
+
+
+def test_output_block_has_its_own_message(tmp_path):
+    llm = FakeLLM("ok", {"answerable": True, "basis": "general", "answer": "Texto.", "sources_used": []}, "block")
+    p = make_pipeline(tmp_path, llm, [])
+    res = asyncio.run(p.handle(1, "Escribe un texto para anunciar el evento"))
+    assert res.category == "output_blocked" and "revisión" in res.private_text
