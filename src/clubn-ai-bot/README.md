@@ -288,6 +288,7 @@ To update the bot later, press Update and restart. "Bot Source Version" can pin 
 | System Prompt | `CLUBN_SYSTEM_PROMPT` | blank (`\n` = new line) |
 | Personality | `CLUBN_PERSONALITY` | friendly Club Ñ veteran, informal "tú" |
 | Answer Mode | `CLUBN_ANSWER_MODE` | `relaxed` (general knowledge allowed, labelled); `strict` = sources only |
+| Answer Model | `CLUBN_ANSWER_PROVIDER` | `deepseek` (DeepSeek API, local model as fallback, local answers end with `|| generated with localmodel ||`); `local` = local model only |
 | Answer Model | `CLUBN_MODEL` | `hf.co/LiquidAI/LFM2.5-24B-A2B-GGUF:Q4_K_M` |
 | Rules Check Model | `CLUBN_CHECK_MODEL` | `hf.co/LiquidAI/LFM3-1.7B-GGUF:Q4_0` |
 | Unload Model After Idle | `CLUBN_KEEP_ALIVE` | `30m` |
@@ -315,6 +316,16 @@ on any conflict. More importantly, the guarantees don't depend on the model obey
 happens before (with its own prompt, which these settings don't touch), and after the model answers
 the code still strips links and mentions and runs the output check against the server rules.
 Both fields are limited to 2000 characters each.
+
+## Answer model
+
+With **Answer Model = DeepSeek** (default) the rules check, the answer and the output check all go to
+the DeepSeek API, using the key and model from *Club Ñ Web > AI models* (`DEEPSEEK_API_KEY`,
+`DEEPSEEK_MODEL`, `DEEPSEEK_BASE_URL`). If DeepSeek has no key, fails or times out, that call goes to
+the local model instead; a rejected key or an account without balance skips DeepSeek for an hour.
+Every answer the local model wrote ends with `|| generated with localmodel ||` (Discord shows it as
+a spoiler). The question and the sources found are sent to DeepSeek; the local Ollama endpoint stays
+loopback-only and is still downloaded and kept as the fallback.
 
 ## Answer mode
 

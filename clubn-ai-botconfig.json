@@ -168,6 +168,23 @@
   },
   {
     "DisplayName": "Answer Model",
+    "Description": "DeepSeek: questions are answered with the DeepSeek API (key from Club Ñ Web > AI models) and the local model is used only if DeepSeek fails, has no credits or has no key; those answers end with '|| generated with localmodel ||'. Local: always the local model. Questions and the sources found are sent to DeepSeek when it is used.",
+    "Keywords": "model,deepseek,local,provider,fallback",
+    "FieldName": "AnswerProvider",
+    "InputType": "enum",
+    "Category": "ClubÑ AI Bot:smart_toy",
+    "Subcategory": "Answer Style:theater_comedy:2",
+    "ParamFieldName": "AnswerProvider",
+    "IncludeInCommandLine": false,
+    "Required": false,
+    "DefaultValue": "deepseek",
+    "EnumValues": {
+      "deepseek": "DeepSeek (local model as fallback)",
+      "local": "Local model only"
+    }
+  },
+  {
+    "DisplayName": "Answer Model",
     "Description": "Ollama model that writes the answers. Default is Liquid AI LFM2.5-24B-A2B at Q4_K_M: a mixture-of-experts model with about 2B active parameters, so it writes at small-model speed on CPU. Needs about 15 GB of RAM. On a machine with 8 GB use hf.co/LiquidAI/LFM3-1.7B-GGUF:Q4_0 instead.",
     "Keywords": "model,lfm3,liquid,ollama",
     "FieldName": "Model",

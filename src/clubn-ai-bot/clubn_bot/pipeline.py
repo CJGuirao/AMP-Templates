@@ -57,7 +57,11 @@ class Result:
 class Pipeline:
     def __init__(self, cfg: Config, llm: LLM | None = None, retriever: Retriever | None = None):
         self.cfg = cfg
-        self.llm = llm or LLM(cfg.llm)
+        if llm is None:
+            from .remote_llm import build as build_llm
+
+            llm = build_llm(LLM(cfg.llm), cfg.llm.answer_provider)
+        self.llm = llm  # DeepSeek with the local model as fallback, or the local model alone
         rules_path = cfg.path(cfg.moderation.rules_file)
         rules = rules_path.read_text(encoding="utf-8") if rules_path.exists() else ""
         if cfg.moderation.rules_text:
