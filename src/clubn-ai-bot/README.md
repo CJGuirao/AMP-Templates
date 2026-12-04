@@ -18,6 +18,10 @@ SuperAntonia did, on the same Discord connection:
 - **Events calendar:** Discord announcements and scheduled events become draft calendar entries and
   articles in *Eventos*; every update needs a moderator's ✅.
 - **Momentazos page** and **Ahora en directo** (Twitch/YouTube live) page updates. No AI.
+- **Streamcord replacement** (`clubn_web/live_notify.py`, no AI): for every creator of the database it posts a live in
+  #ahora_en_directo when nobody announced it within 5 minutes, and new YouTube videos in #vuestras_creaciones_youtube
+  (skipped when Streamcord, YAGPDB or a person already posted them). The database also takes, every reload, the
+  Twitch/YouTube the article bot knows (`/redes-creador`, `/mis_redes`) without overwriting what is there.
 - **/mis_redes:** creators propose changes to their own socials in the creator database; a moderator approves.
 - Mod commands: `/redes-creador`, `/generar-articulo`, `/evento-desde-mensaje`, `/evento-actualizar`,
   `/eventos`, `/directo-creador`, `/directo-quitar`, `/directos-importar`, `/directos`.

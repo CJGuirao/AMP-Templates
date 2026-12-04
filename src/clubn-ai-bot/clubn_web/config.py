@@ -69,6 +69,14 @@ LIVE_PAGE_ID = _int("LIVE_PAGE_ID", 0)                   # WordPress page /ahora
 LIVE_INTERVAL_MIN = _int("LIVE_INTERVAL_MIN", 2)         # Twitch check (and page update) interval
 LIVE_YT_INTERVAL_MIN = _int("LIVE_YT_INTERVAL_MIN", 6)   # YouTube check interval (RSS + 1 quota unit / 50 videos)
 LIVE_YT_FEED_ITEMS = _int("LIVE_YT_FEED_ITEMS", 4)       # newest uploads per channel to look at
+# Streamcord replacement (live_notify.py): post a live in Discord when nobody announced it, and the creators' new
+# YouTube uploads. Both look for an existing post first (Streamcord, YAGPDB, the creator) and then stay quiet.
+LIVE_ANNOUNCE_ENABLED = _bool("LIVE_ANNOUNCE_ENABLED", True)
+LIVE_ANNOUNCE_CHANNEL_ID = _int("LIVE_ANNOUNCE_CHANNEL_ID", 810238345044164719)    # #ahora_en_directo
+LIVE_ANNOUNCE_GRACE_MIN = _int("LIVE_ANNOUNCE_GRACE_MIN", 5)   # give other bots this long before posting
+YT_UPLOADS_ENABLED = _bool("YT_UPLOADS_ENABLED", True)
+YT_UPLOADS_CHANNEL_ID = _int("YT_UPLOADS_CHANNEL_ID", 1073464059992756264)        # #vuestras_creaciones_youtube
+YT_UPLOADS_MAX_AGE_HOURS = _int("YT_UPLOADS_MAX_AGE_HOURS", 48)  # older uploads are never posted
 
 # /mis_redes (bot/mis_redes.py): creators propose changes to their own entry in the creator database;
 # a moderator approves each change before it is written. No AI.

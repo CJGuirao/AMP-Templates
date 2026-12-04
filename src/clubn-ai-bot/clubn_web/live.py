@@ -211,7 +211,7 @@ async def resolve_youtube(url: str, client: httpx.AsyncClient | None = None) -> 
     """Channel id (UC…) for a channel URL (/channel/UC…, /@handle, /c/x, /user/x)."""
     if not url:
         return None
-    if m := re.search(r"/channel/(UC[\w-]{22})", url):
+    if m := re.search(r"/(?:channel/|@)(UC[\w-]{22})(?:[/?#]|$)", url):
         return m[1]
     own = client is None
     c = client or httpx.AsyncClient(timeout=20, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0"})
@@ -246,6 +246,8 @@ class Checker:
         self._tw_exp = 0.0
         self._avatars: dict[str, tuple[str, float]] = {}
         self.youtube: list[dict] = []       # last YouTube result (checked less often)
+        self.uploads: list[dict] = []       # regular (non-live) videos seen in the last YouTube check
+        self.yt_checked: set[str] = set()   # channels whose feed was read in the last YouTube check
         self.youtube_at = 0.0
 
     async def _twitch_headers(self, c: httpx.AsyncClient) -> dict | None:
@@ -283,6 +285,7 @@ class Checker:
                 out.append({"platform": "twitch", "key": f"tw-{s['user_login'].lower()}",
                             "discord_id": rec["discord_id"], "name": rec["name"] or s["user_name"],
                             "login": s["user_login"].lower(), "url": f"https://www.twitch.tv/{s['user_login'].lower()}",
+                            "stream_id": str(s.get("id") or ""),
                             "title": s.get("title", "")[:200], "game": s.get("game_name", ""),
                             "started": s.get("started_at", ""),
                             "thumb": s.get("thumbnail_url", "").replace("{width}", "640").replace("{height}", "360")})
@@ -301,19 +304,21 @@ class Checker:
             return []
         by_channel = {r["youtube_channel_id"]: r for r in creators if r["youtube_channel_id"]}
         ids: list[str] = [s["video"] for s in self.youtube]   # keep checking streams that were live
+        checked: set[str] = set()
         for ch in by_channel:
             try:
                 r = await c.get(f"https://www.youtube.com/feeds/videos.xml?channel_id={ch}")
                 if r.status_code != 200:
                     continue
                 root = ET.fromstring(r.content)
+                checked.add(ch)
                 for e in root.findall("a:entry", _NS)[:config.LIVE_YT_FEED_ITEMS]:
                     vid = e.findtext("yt:videoId", namespaces=_NS)
                     if vid and vid not in ids:
                         ids.append(vid)
             except (httpx.HTTPError, ET.ParseError) as e:
                 log.info("live: feed %s failed: %s", ch, e)
-        out = []
+        out, uploads = [], []
         for i in range(0, len(ids), 50):
             r = await c.get("https://www.googleapis.com/youtube/v3/videos", params={
                 "part": "snippet,liveStreamingDetails", "id": ",".join(ids[i:i + 50]), "key": config.YOUTUBE_API_KEY})
@@ -321,9 +326,14 @@ class Checker:
             for v in r.json().get("items", []):
                 sn, ls = v["snippet"], v.get("liveStreamingDetails", {})
                 rec = by_channel.get(sn.get("channelId"))
+                th = sn.get("thumbnails", {})
+                if rec and sn.get("liveBroadcastContent") == "none" and not ls:  # a regular upload, not a (past) live
+                    uploads.append({"video": v["id"], "channel": sn["channelId"], "discord_id": rec["discord_id"],
+                                    "name": rec["name"] or sn.get("channelTitle", ""), "title": sn.get("title", "")[:200],
+                                    "published": sn.get("publishedAt", ""),
+                                    "url": f"https://www.youtube.com/watch?v={v['id']}"})
                 if not rec or sn.get("liveBroadcastContent") != "live" or ls.get("actualEndTime"):
                     continue
-                th = sn.get("thumbnails", {})
                 out.append({"platform": "youtube", "key": f"yt-{v['id']}", "discord_id": rec["discord_id"],
                             "name": rec["name"] or sn.get("channelTitle", ""), "video": v["id"],
                             "channel": sn["channelId"], "url": f"https://www.youtube.com/watch?v={v['id']}",
@@ -340,6 +350,7 @@ class Checker:
                     self._avatars["yt:" + ch["id"]] = ((t.get("medium") or t.get("default") or {}).get("url", ""), time.time())
         for s in out:
             s["avatar"] = self._cached_avatar("yt:" + s["channel"]) or ""
+        self.uploads, self.yt_checked = uploads, checked
         return out
 
     async def check(self, creators: list[dict], force_youtube: bool = False) -> list[dict]:
@@ -455,6 +466,92 @@ async def seed_from_members(cdb: CreatorDB, members: list, links_for) -> dict:
     return res
 
 
+# ============================================================================ article-bot links -> database
+
+SKIP_SCHEMA = """
+CREATE TABLE IF NOT EXISTS live_sync_skip (
+    discord_id TEXT NOT NULL,
+    platform   TEXT NOT NULL,   -- twitch | youtube: a mod removed it, so the article links must not bring it back
+    PRIMARY KEY (discord_id, platform)
+);
+"""
+
+
+def _skip_conn():
+    from . import db
+    c = db._conn()
+    c.executescript(SKIP_SCHEMA)
+    return c
+
+
+def skipped() -> set[tuple[str, str]]:
+    with _skip_conn() as c:
+        return {(r[0], r[1]) for r in c.execute("SELECT discord_id, platform FROM live_sync_skip")}
+
+
+def set_skip(discord_id, platform: str, on: bool) -> None:
+    with _skip_conn() as c:
+        if on:
+            c.execute("INSERT OR IGNORE INTO live_sync_skip VALUES (?, ?)", (str(discord_id), platform))
+        else:
+            c.execute("DELETE FROM live_sync_skip WHERE discord_id=? AND platform=?", (str(discord_id), platform))
+
+
+def article_rows() -> list[dict]:
+    """discord_id, display_name and links of every creator the article bot knows (also set by /redes-creador)."""
+    from . import db
+    with db._conn() as c:
+        rows = c.execute("SELECT discord_id, display_name, links FROM creators").fetchall()
+    out = []
+    for r in rows:
+        try:
+            links = json.loads(r[2] or "{}")
+        except ValueError:
+            links = {}
+        out.append({"discord_id": r[0], "display_name": r[1], "links": links if isinstance(links, dict) else {}})
+    return out
+
+
+async def sync_article_links(cdb: CreatorDB, rows: list[dict], skip: set[tuple[str, str]] = frozenset(),
+                             resolve=None, unresolved: set[str] | None = None) -> list[str]:
+    """Bring into the live database the Twitch / YouTube accounts the article bot knows but the database lacks.
+
+    A creator missing from the database is added; one already there only gets the platform it has no value for.
+    A value already in the database is never overwritten, a platform a mod removed (skip) is never brought back,
+    and a Twitch login or YouTube channel that belongs to another creator is left out (links mined from the
+    announcements can belong to someone else). The caller holds cdb.write_lock. Returns the names changed."""
+    resolve = resolve or resolve_youtube
+    unresolved = set() if unresolved is None else unresolved
+    owner_tw = {r["twitch"]: i for i, r in cdb.records.items() if r.get("twitch")}
+    owner_yt = {r["youtube_channel_id"]: i for i, r in cdb.records.items() if r.get("youtube_channel_id")}
+    changed = []
+    for row in rows:
+        uid, links = str(row["discord_id"]), row.get("links") or {}
+        rec = dict(cdb.records.get(uid) or {"discord_id": uid, "name": row.get("display_name") or ""})
+        new = {}
+        m = re.search(r"twitch\.tv/([A-Za-z0-9_]{3,25})", links.get("twitch") or "")
+        tw = m[1].lower() if m else None
+        if tw and not rec.get("twitch") and (uid, "twitch") not in skip and owner_tw.get(tw, uid) == uid:
+            new["twitch"] = tw
+        yt_url = links.get("youtube")
+        if yt_url and not rec.get("youtube_channel_id") and (uid, "youtube") not in skip and yt_url not in unresolved:
+            yt = await resolve(yt_url)
+            if not yt:
+                unresolved.add(yt_url)  # don't scrape the same dead link every reload
+            elif owner_yt.get(yt, uid) == uid:
+                new.update(youtube_channel_id=yt, youtube_url=yt_url)
+        if not new:
+            continue
+        rec.update(new, updated=dt.date.today().isoformat())
+        rec = await cdb.save(rec)
+        if rec.get("twitch"):
+            owner_tw[rec["twitch"]] = uid
+        if rec.get("youtube_channel_id"):
+            owner_yt[rec["youtube_channel_id"]] = uid
+        changed.append(rec["name"] or uid)
+    return changed
+
+
 # ============================================================================ discord wiring
 
 def setup(client, mod_check, find_links, creator_role) -> None:
@@ -463,9 +560,12 @@ def setup(client, mod_check, find_links, creator_role) -> None:
 
     if not config.LIVE_ENABLED:
         return
+    from . import live_notify
+
     cdb = shared_db()
     checker = Checker()
-    state = {"streams": [], "last_error": None}
+    state = {"streams": [], "last_error": None, "unresolved": set()}
+    notifier = live_notify.Notifier(client)
 
     async def links_for(member) -> dict:
         from . import db
@@ -476,9 +576,23 @@ def setup(client, mod_check, find_links, creator_role) -> None:
     async def live_tick() -> None:
         try:
             if time.time() - cdb.loaded_at > config.LIVE_DB_RELOAD_MIN * 60:
-                await cdb.load()
+                async with cdb.write_lock:
+                    await cdb.load()
+                    try:
+                        added = await sync_article_links(cdb, article_rows(), skipped(), unresolved=state["unresolved"])
+                        if added:
+                            log.info("live: took Twitch/YouTube of %d creator(s) from the article links: %s",
+                                     len(added), added)
+                    except Exception:
+                        log.exception("live: syncing the article links failed")
+            yt_before = checker.youtube_at
             streams = await checker.check(list(cdb.records.values()))
             state["streams"], state["last_error"] = streams, None
+            try:
+                fresh = checker.youtube_at != yt_before
+                await notifier.tick(streams, checker.uploads if fresh else None, checker.yt_checked if fresh else None)
+            except Exception:
+                log.exception("live: Discord announcements failed")
             res = await write_page(client.wp, streams, len(cdb.records))
             if res not in ("unchanged", "updated"):
                 log.info("live: %s", res)
@@ -511,13 +625,16 @@ def setup(client, mod_check, find_links, creator_role) -> None:
         if twitch:
             if twitch.strip() == "-":
                 rec["twitch"] = None
+                set_skip(miembro.id, "twitch", True)
             elif m := re.fullmatch(r"(?:https?://)?(?:www\.)?(?:twitch\.tv/)?@?([A-Za-z0-9_]{3,25})/?", twitch.strip()):
                 rec["twitch"] = m[1]
+                set_skip(miembro.id, "twitch", False)
             else:
                 bad.append("twitch")
         if youtube:
             if youtube.strip() == "-":
                 rec["youtube_channel_id"] = rec["youtube_url"] = None
+                set_skip(miembro.id, "youtube", True)
             else:
                 url = youtube.strip()
                 if not url.startswith("http"):
@@ -525,6 +642,7 @@ def setup(client, mod_check, find_links, creator_role) -> None:
                 ch = await resolve_youtube(url)
                 if ch:
                     rec["youtube_channel_id"], rec["youtube_url"] = ch, url
+                    set_skip(miembro.id, "youtube", False)
                 else:
                     bad.append("youtube")
         if activo is not None:
@@ -541,8 +659,11 @@ def setup(client, mod_check, find_links, creator_role) -> None:
     @app_commands.check(_check)
     async def directo_quitar(interaction: discord.Interaction, miembro: discord.Member) -> None:
         await interaction.response.defer(ephemeral=True)
-        await cdb.load()
-        ok = await cdb.delete(str(miembro.id))
+        async with cdb.write_lock:
+            await cdb.load()
+            ok = await cdb.delete(str(miembro.id))
+        set_skip(miembro.id, "twitch", True)   # or the article links would bring them back
+        set_skip(miembro.id, "youtube", True)
         await interaction.followup.send("Quitado." if ok else "No estaba en la base.", ephemeral=True)
 
     @client.tree.command(name="directos-importar",

@@ -1000,6 +1000,96 @@
     "EnumValues": {}
   },
   {
+    "DisplayName": "Announce Lives Nobody Announced",
+    "Description": "Post a creator's live in Discord when no other bot (Streamcord) or person announced it within the grace time.",
+    "Keywords": "clubn,web,live,announce,enabled",
+    "FieldName": "WebLiveAnnounceEnabled",
+    "InputType": "checkbox",
+    "Category": "Club Ñ Web:language",
+    "Subcategory": "Ahora en directo:live_tv:4",
+    "ParamFieldName": "WebLiveAnnounceEnabled",
+    "IncludeInCommandLine": false,
+    "Required": false,
+    "DefaultValue": "true",
+    "EnumValues": {
+      "True": "true",
+      "False": "false"
+    }
+  },
+  {
+    "DisplayName": "Live Announcement Channel ID",
+    "Description": "Channel for those live announcements (#ahora_en_directo).",
+    "Keywords": "clubn,web,live,announce,channel,id",
+    "FieldName": "WebLiveAnnounceChannelId",
+    "InputType": "text",
+    "Category": "Club Ñ Web:language",
+    "Subcategory": "Ahora en directo:live_tv:4",
+    "ParamFieldName": "WebLiveAnnounceChannelId",
+    "IncludeInCommandLine": false,
+    "Required": false,
+    "DefaultValue": "810238345044164719",
+    "EnumValues": {}
+  },
+  {
+    "DisplayName": "Announcement Grace (minutes)",
+    "Description": "How long a live waits for someone else's announcement before Fulgencio posts it.",
+    "Keywords": "clubn,web,live,announce,grace,min",
+    "FieldName": "WebLiveAnnounceGraceMin",
+    "InputType": "number",
+    "Category": "Club Ñ Web:language",
+    "Subcategory": "Ahora en directo:live_tv:4",
+    "ParamFieldName": "WebLiveAnnounceGraceMin",
+    "IncludeInCommandLine": false,
+    "Required": false,
+    "DefaultValue": "5",
+    "EnumValues": {}
+  },
+  {
+    "DisplayName": "Post New YouTube Videos",
+    "Description": "Post the creators' new YouTube videos in Discord (skipped when someone already posted them).",
+    "Keywords": "clubn,web,yt,uploads,enabled",
+    "FieldName": "WebYtUploadsEnabled",
+    "InputType": "checkbox",
+    "Category": "Club Ñ Web:language",
+    "Subcategory": "Ahora en directo:live_tv:4",
+    "ParamFieldName": "WebYtUploadsEnabled",
+    "IncludeInCommandLine": false,
+    "Required": false,
+    "DefaultValue": "true",
+    "EnumValues": {
+      "True": "true",
+      "False": "false"
+    }
+  },
+  {
+    "DisplayName": "New Videos Channel ID",
+    "Description": "Channel for new YouTube videos (#vuestras_creaciones_youtube).",
+    "Keywords": "clubn,web,yt,uploads,channel,id",
+    "FieldName": "WebYtUploadsChannelId",
+    "InputType": "text",
+    "Category": "Club Ñ Web:language",
+    "Subcategory": "Ahora en directo:live_tv:4",
+    "ParamFieldName": "WebYtUploadsChannelId",
+    "IncludeInCommandLine": false,
+    "Required": false,
+    "DefaultValue": "1073464059992756264",
+    "EnumValues": {}
+  },
+  {
+    "DisplayName": "New Video Max Age (hours)",
+    "Description": "Videos older than this are never posted.",
+    "Keywords": "clubn,web,yt,uploads,max,age,hours",
+    "FieldName": "WebYtUploadsMaxAgeHours",
+    "InputType": "number",
+    "Category": "Club Ñ Web:language",
+    "Subcategory": "Ahora en directo:live_tv:4",
+    "ParamFieldName": "WebYtUploadsMaxAgeHours",
+    "IncludeInCommandLine": false,
+    "Required": false,
+    "DefaultValue": "48",
+    "EnumValues": {}
+  },
+  {
     "DisplayName": "/mis_redes Command",
     "Description": "Let creators propose changes to their own socials; a moderator approves each change (no AI).",
     "Keywords": "clubn,web,mis,redes,enabled",
