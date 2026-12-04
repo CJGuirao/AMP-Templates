@@ -194,7 +194,12 @@ SETTINGS: list[tuple[str, str, str, str, str, str, str]] = [
     ("INSTAGRAM_USER_ID", "WebInstagramUserId", "Instagram Account ID", "text", "", SOCIAL,
      "Instagram professional account id linked to the Page. With the Meta Page token, Instagram is posted directly."),
     ("META_PAGE_TOKEN", "WebMetaPageToken", "Meta Page Token", "password", "", SOCIAL,
-     "Long-lived Page access token (pages_manage_posts, instagram_content_publish)."),
+     "Page token, or the user token from Graph API Explorer (pages_manage_posts, instagram_content_publish). "
+     "With the App ID and Secret the bot swaps it for a Page token that doesn't expire and keeps it."),
+    ("META_APP_ID", "WebMetaAppId", "Meta App ID", "text", "", SOCIAL,
+     "ID of the Meta app (FulgenBot). Lets the bot turn a short-lived token into a lasting one."),
+    ("META_APP_SECRET", "WebMetaAppSecret", "Meta App Secret", "password", "", SOCIAL,
+     "Meta app > App settings > Basic > App secret."),
     ("X_API_KEY", "WebXApiKey", "X API Key", "text", "", SOCIAL,
      "X developer app > Keys and tokens > API Key (consumer key). With the three below, X is posted directly; X bills each post."),
     ("X_API_SECRET", "WebXApiSecret", "X API Key Secret", "password", "", SOCIAL,

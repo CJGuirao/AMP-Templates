@@ -157,13 +157,18 @@ real announcement, and untick it when the cards look right. Use the Club's own a
    (Page settings > Linked accounts, or Meta Accounts Center).
 2. [developers.facebook.com](https://developers.facebook.com/apps) > Create app, with the use cases for managing
    a Page and for Instagram content. You (an admin of the Page) are the app's admin.
-3. Graph API Explorer: pick the app, *Get User Access Token* with `pages_show_list`, `pages_read_engagement`,
-   `pages_manage_posts`, `instagram_basic`, `instagram_content_publish` (and `business_management` if the Page
-   is in a Business portfolio). Extend it to a long-lived token in the Access Token Debugger.
-4. With that long-lived token, `GET /me/accounts` lists the Page's `id` and `access_token`. A Page token
-   obtained from a long-lived user token does not expire. Then `GET /<page id>?fields=instagram_business_account`
-   gives the Instagram account id.
-5. *Facebook Page ID*, *Instagram Account ID*, *Meta Page Token* = those three values.
+3. Graph API Explorer: pick the app, *Generate Access Token* (user, not the Page) with `pages_show_list`,
+   `pages_read_engagement`, `pages_manage_posts`, `instagram_basic`, `instagram_content_publish` (and
+   `business_management` if the Page is in a Business portfolio).
+4. In AMP: *Facebook Page ID*, *Instagram Account ID* (`GET /<page id>?fields=instagram_business_account`),
+   *Meta App ID* and *Meta App Secret* (App settings > Basic), and paste that user token as *Meta Page Token*.
+   At start and then daily the bot exchanges it for a long-lived user token, gets the Page token from it (a Page
+   token made from a long-lived user token has no expiry date) and keeps both in its database (`social_kv`),
+   so restarts don't depend on the short-lived token. `/redes-estado` shows the token state ("no caduca").
+   Without the app id and secret, paste a Page token that already says *Expires: Never* in the Access Token
+   Debugger. A new token pasted in AMP always replaces the stored one. The Page token still stops working if
+   the admin who made it changes their Facebook password, loses the Page role or removes the app: paste a new
+   user token then.
 6. Meta may require the app to be in Live mode (and App Review for those permissions) before posts are
    public. If a test post only shows to you, that is why.
 
