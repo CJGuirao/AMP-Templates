@@ -674,3 +674,25 @@ def test_tiktok_direct_post_uses_the_privacy_setting_and_reports_errors():
     body = json.loads(rec.requests[-1].content)
     assert body["post_mode"] == "DIRECT_POST" and body["post_info"]["privacy_level"] == "PUBLIC_TO_EVERYONE"
     assert r.tiktok_refresh_token() == "r2"  # the rotated token wins over the one pasted in AMP
+
+
+# ---------- setup guides for a person ----------
+
+def test_guides_only_for_problems_a_person_must_fix():
+    from clubn_bot.social_help import needs_human
+    assert needs_human({"ok": False, "route": "manual", "detail": "sin conexión: publicad este texto a mano"})
+    assert needs_human({"ok": False, "route": "direct",
+                        "detail": "Facebook: HTTP 400: Error validating access token: Session has expired"})
+    assert needs_human({"ok": False, "route": "direct", "detail": "Bluesky: HTTP 401: Invalid identifier or password"})
+    assert not needs_human({"ok": False, "route": "direct", "detail": "el texto supera el límite de 280 caracteres"})
+    assert not needs_human({"ok": False, "route": "direct", "detail": "Instagram necesita una imagen y esta publicación no tiene"})
+    assert not needs_human({"ok": True, "route": "direct", "detail": "publicado"})
+
+
+def test_guides_are_numbered_fit_discord_and_meta_is_sent_once():
+    from clubn_bot.social_help import GUIDES, guides_for
+    msgs = guides_for(["facebook", "instagram", "x", "nope"])
+    assert len(msgs) == 2 and "Facebook e Instagram" in msgs[0] and msgs[1].startswith("**🛠️ Cómo arreglar X**")
+    for net in GUIDES:
+        text = guides_for([net])[0]
+        assert len(text) < 2000 and "\n1. " in text and "AMP" in text or net == "tiktok"
