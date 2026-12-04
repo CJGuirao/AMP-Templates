@@ -113,6 +113,7 @@ class Notifier:
     def __init__(self, client, now=time.time) -> None:
         self.client, self.now = client, now
         self.first_seen: dict[str, float] = {}
+        self._warned: dict[str, float] = {}
         with self._conn() as c:
             c.executescript(SCHEMA)
 
@@ -157,10 +158,20 @@ class Notifier:
         """streams: who is live now. uploads / checked_channels: from a YouTube check that just ran, else None."""
         out = {"lives": [], "uploads": []}
         if config.LIVE_ANNOUNCE_ENABLED and config.LIVE_ANNOUNCE_CHANNEL_ID:
-            out["lives"] = await self._lives(streams)
+            out["lives"] = await self._guard("lives", self._lives(streams))
         if config.YT_UPLOADS_ENABLED and config.YT_UPLOADS_CHANNEL_ID and uploads is not None:
-            out["uploads"] = await self._uploads(uploads, checked_channels or set())
+            out["uploads"] = await self._guard("uploads", self._uploads(uploads, checked_channels or set()))
         return out
+
+    async def _guard(self, what: str, coro) -> list[str]:
+        """A missing permission is logged once an hour (nothing is marked, so it posts once it is granted)."""
+        try:
+            return await coro
+        except discord.Forbidden as e:
+            if self.now() - self._warned.get(what, 0) > 3600:
+                self._warned[what] = self.now()
+                log.warning("live_notify: no permission to read or post the %s channel: %s", what, e)
+            return []
 
     async def _lives(self, streams: list[dict]) -> list[str]:
         now, posted = self.now(), []

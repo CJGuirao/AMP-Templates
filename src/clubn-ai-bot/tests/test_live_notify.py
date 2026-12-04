@@ -216,3 +216,17 @@ def test_skip_marks(mods):
 
 def test_youtube_at_uc_url_needs_no_lookup(mods):
     assert run(mods.live.resolve_youtube("https://www.youtube.com/@UCetIVPAAklMMiDsLtN-TPew")) == "UCetIVPAAklMMiDsLtN-TPew"
+
+
+def test_missing_permission_marks_nothing(mods):
+    import discord
+    f = FakeNotifier(mods.notify)
+
+    async def forbidden(cid, text):
+        raise discord.Forbidden(types.SimpleNamespace(status=403, reason="Forbidden"), "Missing Permissions")
+
+    ok_send, f.n.send = f.n.send, forbidden
+    run(f.n.tick([tw()], None)); f.clock[0] += 400
+    assert run(f.n.tick([tw()], None))["lives"] == []
+    f.n.send = ok_send
+    assert run(f.n.tick([tw()], None))["lives"] == ["VilliJuega"]
