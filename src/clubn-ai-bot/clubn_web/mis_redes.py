@@ -528,6 +528,9 @@ class ApproveRequest(discord.ui.DynamicItem[discord.ui.Button],
             await interaction.message.edit(embed=emb, view=view)
             return
         transition(self.rid, ("deciding",), "approved", decided_at=time.time(), applied=rec)
+        for p in ("twitch", "youtube"):  # a removed account must not come back from the article links
+            if p in req["changes"]:
+                live.set_skip(uid, p, req["changes"][p] is None)
         try:
             _sync_article_links(uid, member.display_name, req["changes"])
         except Exception:
