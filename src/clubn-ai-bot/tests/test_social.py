@@ -197,6 +197,73 @@ def test_threads_token_refresh_is_kept_for_the_same_amp_token():
     assert r.threads_token() == "pasted-again-in-amp"
 
 
+def meta_handler(tokens: dict, calls: list):
+    """Fake Graph API. tokens: token -> debug_token data."""
+    def h(request):
+        q, path = request.url.params, request.url.path
+        calls.append(path)
+        if path.endswith("/debug_token"):
+            d = tokens.get(q["input_token"])
+            return httpx.Response(200, json={"data": d}) if d else httpx.Response(
+                400, json={"error": {"message": "Invalid OAuth access token", "code": 190}})
+        if path.endswith("/oauth/access_token"):
+            assert q["client_secret"] == "sec" and q["fb_exchange_token"] == "short-user"
+            return httpx.Response(200, json={"access_token": "long-user", "expires_in": 5183944})
+        if path.endswith("/123"):
+            assert q["fields"] == "access_token"
+            return httpx.Response(200, json={"access_token": "page-never", "id": "123"})
+        return httpx.Response(404, json={})
+    return h
+
+
+META_TOKENS = {"short-user": {"type": "USER", "is_valid": True, "expires_at": 1},
+               "long-user": {"type": "USER", "is_valid": True, "expires_at": 2},
+               "page-never": {"type": "PAGE", "is_valid": True, "expires_at": 0},
+               "page-short": {"type": "PAGE", "is_valid": True, "expires_at": 1795000000}}
+
+
+def meta_settings(token: str, app: bool = True) -> Settings:
+    return Settings(dry_run=False, facebook_page_id="123", instagram_user_id="ig", meta_token=token,
+                    meta_app_id="app" if app else "", meta_app_secret="sec" if app else "")
+
+
+def test_meta_user_token_becomes_a_lasting_page_token_that_survives_restarts():
+    calls: list = []
+    r, _ = router(meta_settings("short-user"), meta_handler(META_TOKENS, calls))
+    status = run(r.ensure_meta_token())
+    assert r.meta_token() == "page-never" and "no caduca" in status
+    store_get, store_set = r._get, r._set
+    # A restart: a new Router on the same stored values uses the stored Page token without asking Meta.
+    calls.clear()
+    r2 = Router(meta_settings("short-user"), http=r.http, token_store=(store_get, store_set))
+    assert r2.meta_token() == "page-never"
+    assert "no caduca" in run(r2.ensure_meta_token()) and not any("oauth" in c for c in calls)
+    # A new token pasted in AMP wins over the stored one.
+    r2.s.meta_token = "page-short"
+    assert r2.meta_token() == "page-short"
+
+
+def test_meta_lasting_page_token_is_kept_as_is():
+    calls: list = []
+    r, _ = router(meta_settings("page-never", app=False), meta_handler(META_TOKENS, calls))
+    assert "no caduca" in run(r.ensure_meta_token()) and r.meta_token() == "page-never"
+    assert not any("oauth" in c for c in calls)
+
+
+def test_meta_expiring_page_token_without_app_secret_warns():
+    r, _ = router(meta_settings("page-short", app=False), meta_handler(META_TOKENS, []))
+    status = run(r.ensure_meta_token())
+    assert status.startswith("⚠️") and "App Secret" in status and r.meta_token() == "page-short"
+
+
+def test_meta_dead_token_warns_and_dry_run_does_nothing():
+    r, _ = router(meta_settings("dead"), meta_handler(META_TOKENS, []))
+    assert run(r.ensure_meta_token()).startswith("⚠️")
+    calls: list = []
+    r, _ = router(Settings(facebook_page_id="123", meta_token="short-user"), meta_handler(META_TOKENS, calls))
+    assert run(r.ensure_meta_token()) == "" and calls == []
+
+
 # ---------- storage ----------
 
 def test_claim_is_atomic_and_tied_to_the_current_card(tmp_path):

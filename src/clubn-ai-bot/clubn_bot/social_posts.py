@@ -274,6 +274,7 @@ class Social:
         self.client, self.s, self.store, self.router = client, s, store, router
         self.structured, self.is_mod, self.wp = structured, is_mod, wp
         self.review_channel_id = s.review_channel_id or default_review_channel
+        self.meta_status = ""  # last result of Router.ensure_meta_token(), shown in /redes-estado
         self._locks: dict[int, asyncio.Lock] = {}
         self._task: asyncio.Task | None = None
         self.last_poll: str = "todavía no"
@@ -592,9 +593,14 @@ class Social:
 
     async def loop(self) -> None:
         await self.client.wait_until_ready()
-        last_refresh = 0.0
+        last_refresh = last_meta = 0.0
         while not self.client.is_closed():
             try:
+                if time.time() - last_meta > 86400:  # at start, then daily: keep a lasting Page token stored
+                    last_meta = time.time()
+                    self.meta_status = await self.router.ensure_meta_token()
+                    if self.meta_status:
+                        log.info("social: Meta %s", self.meta_status)
                 if self.wp is not None and self.s.watch_web:
                     await self.poll()
                 if time.time() - last_refresh > 7 * 86400:
@@ -647,6 +653,10 @@ class Social:
                   else "Artículos nuevos de la web: no (solo /anuncia_en_redes)")]
         how = {"direct": "API oficial", "postiz": "Postiz", "manual": "sin conexión (a mano)"}
         lines += [f"{EMOJI[n]} {LABEL[n]}: {how[r]}" for n, r in routes.items()]
+        if routes.get("facebook") == "direct" or routes.get("instagram") == "direct":
+            self.meta_status = await self.router.ensure_meta_token() or self.meta_status
+            if self.meta_status:
+                lines.append(f"Meta: {self.meta_status}")
         if self.s.postiz_key and self.router._postiz_error:
             lines.append(f"⚠️ Postiz: {self.router._postiz_error}")
         return "\n".join(lines)

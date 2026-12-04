@@ -55,7 +55,7 @@ def test_every_clubn_web_setting_is_in_amp():
 def test_secrets_are_password_fields_and_kept_from_ollama():
     assert set(web_settings.SECRETS) == {"WP_APP_PASSWORD", "ANTHROPIC_API_KEY", "DEEPSEEK_API_KEY",
                                          "YOUTUBE_API_KEY", "TWITCH_CLIENT_SECRET", "POSTIZ_API_KEY",
-                                         "BLUESKY_APP_PASSWORD", "META_PAGE_TOKEN", "THREADS_TOKEN",
+                                         "BLUESKY_APP_PASSWORD", "META_PAGE_TOKEN", "META_APP_SECRET", "THREADS_TOKEN",
                                          "X_API_SECRET", "X_ACCESS_TOKEN", "X_ACCESS_SECRET",
                                          "TIKTOK_CLIENT_SECRET", "TIKTOK_REFRESH_TOKEN"}
     for script in ("clubn-amp-run", "clubn-amp-update"):
