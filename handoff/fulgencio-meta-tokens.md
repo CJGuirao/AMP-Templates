@@ -16,6 +16,10 @@ Meta credentials in Fulgencio's AMP config that stay valid long-term and survive
   - Warns (log + `/redes-estado`) when the token is dead, or is an expiring Page token and no app secret is set.
 - New AMP fields *Meta App ID* (`META_APP_ID`) and *Meta App Secret* (`META_APP_SECRET`, password, kept from
   Ollama via `NO_SECRETS`). Generated with `tools/gen_amp_settings.py`.
+- 2026-12-04 (Theodore's ask): when a network fails in a way a person must fix (not connected, expired or
+  invalid token, wrong password, no credit), the bot posts a second message with an easy numbered guide in
+  Spanish (`clubn_bot/social_help.py`, `needs_human()` decides). Also after the daily Meta check when it
+  warns, and on demand with `/redes-ayuda <red>`. Content problems (too long, no picture) get no guide.
 - README "Facebook Page and Instagram" steps updated. Tests in `tests/test_social.py` (136 pass).
 
 ## Pending

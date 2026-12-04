@@ -42,6 +42,7 @@ import discord
 from discord import app_commands
 from pydantic import BaseModel, Field, create_model
 
+from .social_help import guide, guides_for, needs_human
 from .social_networks import (EMOJI, LABEL, LIMIT, NEEDS_IMAGE, Post, Result, Router, Settings, body_limit,
                               final_text, fit, length)
 
@@ -425,6 +426,15 @@ class Social:
         except (discord.HTTPException, RuntimeError, IndexError) as e:
             log.info("could not close social card %s: %s", message_id, e)
 
+    async def send_guides(self, nets: list[str], channel=None) -> None:
+        """A second message with an easy step-by-step fix for each network a person has to reconnect."""
+        try:
+            ch = channel or self.channel()
+            for text in guides_for(nets):
+                await ch.send(text, suppress_embeds=True)
+        except (discord.HTTPException, RuntimeError) as e:
+            log.info("could not send the social setup guide: %s", e)
+
     # ----- publishing (only from the ✅ button) -----
     async def publish(self, pid: int, mod: discord.abc.User) -> tuple[dict, list[str]]:
         async with self.lock(pid):
@@ -601,6 +611,10 @@ class Social:
                     self.meta_status = await self.router.ensure_meta_token()
                     if self.meta_status:
                         log.info("social: Meta %s", self.meta_status)
+                    if self.meta_status.startswith("⚠️"):  # tell the mods once a day until it's fixed
+                        await self.channel().send("⚠️ **Facebook e Instagram:** "
+                                                  + self.meta_status.removeprefix("⚠️").strip())
+                        await self.send_guides(["meta"])
                 if self.wp is not None and self.s.watch_web:
                     await self.poll()
                 if time.time() - last_refresh > 7 * 86400:
@@ -717,12 +731,14 @@ class PublishButton(_Btn, discord.ui.DynamicItem[discord.ui.Button], template=r"
                                     message=interaction.message)
             return
         head = "🧪 Modo prueba, no se ha publicado nada.\n" if _app.s.dry_run else ""
+        broken = [n for n, res in row["results"].items() if needs_human(res)]
         report = head + "\n".join(lines)
         if row["status"] == "done":
             await _app.close_card(interaction.message.id, f"✅ Aprobado por {interaction.user.mention}\n{report}", row)
         else:
             await _app.refresh_card(row, f"Publicado en parte por {interaction.user.mention}; las que fallaron siguen "
                                          f"seleccionadas para reintentar:\n{report}", message=interaction.message)
+        await _app.send_guides(broken, interaction.message.channel)
 
 
 class ChangesButton(_Btn, discord.ui.DynamicItem[discord.ui.Button], template=r"social:changes:(?P<pid>\d+)"):
@@ -993,6 +1009,15 @@ def setup(client: discord.Client, *, structured: Callable, is_mod: Callable, wp,
         log.info("social: TikTok account linked by %s", interaction.user.id)
         await interaction.followup.send("✅ Cuenta de TikTok vinculada. `/redes-estado` debería mostrarla como API oficial.",
                                         ephemeral=True)
+
+    @client.tree.command(name="redes-ayuda", description="Guía paso a paso para conectar una red (moderadores)")
+    @app_commands.describe(red="La red que hay que conectar o arreglar")
+    @app_commands.choices(red=[app_commands.Choice(name=v, value=k) for k, v in
+                               (("meta", "Facebook e Instagram"), ("threads", "Threads"), ("bluesky", "Bluesky"),
+                                ("x", "X"), ("tiktok", "TikTok"))])
+    @app_commands.check(_mods)
+    async def redes_ayuda(interaction: discord.Interaction, red: app_commands.Choice[str]) -> None:
+        await interaction.response.send_message(guide(red.value)[:1990], ephemeral=True, suppress_embeds=True)
 
     @client.tree.command(name="redes-estado", description="Cómo está conectada la publicación en redes (moderadores)")
     @app_commands.check(_mods)

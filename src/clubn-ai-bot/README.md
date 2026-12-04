@@ -148,6 +148,11 @@ Fill the fields in AMP (**Configuration > Club Ñ Web > Social posting**), resta
 each network you set up should say *API oficial*. Leave *Test Mode* ticked, try `/anuncia_en_redes` on a
 real announcement, and untick it when the cards look right. Use the Club's own accounts for everything.
 
+When a network can't be posted because it isn't connected or its keys stopped working (expired token,
+wrong password, no X credit...), the bot posts a second message under the card with an easy numbered guide
+in Spanish to fix it (`clubn_bot/social_help.py`). The daily Meta token check does the same in the review
+channel when the token needs a person. Moderators can also ask for a guide any time with `/redes-ayuda`.
+
 **Bluesky** (5 minutes)
 1. Sign in to the Club's account. Settings > Privacy and security > App passwords > Add app password.
 2. *Bluesky Handle* = the handle without @ (e.g. `clubn.bsky.social`), *Bluesky App Password* = that password.
@@ -169,7 +174,7 @@ real announcement, and untick it when the cards look right. Use the Club's own a
    Debugger. A new token pasted in AMP always replaces the stored one. The Page token still stops working if
    the admin who made it changes their Facebook password, loses the Page role or removes the app: paste a new
    user token then.
-6. Meta may require the app to be in Live mode (and App Review for those permissions) before posts are
+5. Meta may require the app to be in Live mode (and App Review for those permissions) before posts are
    public. If a test post only shows to you, that is why.
 
 **Threads** (its own Meta app)
