@@ -27,6 +27,10 @@ from . import config
 
 log = logging.getLogger(__name__)
 
+# What both channels need, as Discord's channel settings name it.
+NEEDED = {"view_channel": "View Channel", "read_message_history": "Read Message History",
+          "send_messages": "Send Messages", "embed_links": "Embed Links"}
+
 MAX_POSTS_PER_TICK = 5          # a safety net, never reached in normal use
 LIVE_MAX_AGE_H = 12             # a stream that started longer ago than this is never announced
 
@@ -158,20 +162,34 @@ class Notifier:
         """streams: who is live now. uploads / checked_channels: from a YouTube check that just ran, else None."""
         out = {"lives": [], "uploads": []}
         if config.LIVE_ANNOUNCE_ENABLED and config.LIVE_ANNOUNCE_CHANNEL_ID:
-            out["lives"] = await self._guard("lives", self._lives(streams))
+            out["lives"] = await self._guard("lives", config.LIVE_ANNOUNCE_CHANNEL_ID, self._lives(streams))
         if config.YT_UPLOADS_ENABLED and config.YT_UPLOADS_CHANNEL_ID and uploads is not None:
-            out["uploads"] = await self._guard("uploads", self._uploads(uploads, checked_channels or set()))
+            out["uploads"] = await self._guard("uploads", config.YT_UPLOADS_CHANNEL_ID,
+                                               self._uploads(uploads, checked_channels or set()))
         return out
 
-    async def _guard(self, what: str, coro) -> list[str]:
-        """A missing permission is logged once an hour (nothing is marked, so it posts once it is granted)."""
+    async def _guard(self, what: str, cid: int, coro) -> list[str]:
+        """A missing permission is logged once an hour, naming the channel and exactly what is missing.
+        Nothing is marked as done, so the post goes out on the next check after the permission is granted."""
         try:
             return await coro
         except discord.Forbidden as e:
             if self.now() - self._warned.get(what, 0) > 3600:
                 self._warned[what] = self.now()
-                log.warning("live_notify: no permission to read or post the %s channel: %s", what, e)
+                name, missing = await self.missing_permissions(cid)
+                log.warning("live_notify: Fulgencio cannot use #%s (%s) for %s: missing %s. Give its role these "
+                            "permissions in that channel; nothing is lost, it posts on the next check. (%s)",
+                            name, cid, what, ", ".join(missing) or "a permission Discord did not name", e)
             return []
+
+    async def missing_permissions(self, cid: int) -> tuple[str, list[str]]:
+        """The channel's name and which of the permissions this needs the bot lacks there."""
+        try:
+            ch = await self._channel(cid)
+            perms = ch.permissions_for(ch.guild.me)
+        except Exception:
+            return str(cid), list(NEEDED.values())
+        return getattr(ch, "name", str(cid)), [label for attr, label in NEEDED.items() if not getattr(perms, attr)]
 
     async def _lives(self, streams: list[dict]) -> list[str]:
         now, posted = self.now(), []

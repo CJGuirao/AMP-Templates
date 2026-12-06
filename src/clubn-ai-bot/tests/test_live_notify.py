@@ -225,7 +225,10 @@ def test_missing_permission_marks_nothing(mods):
     async def forbidden(cid, text):
         raise discord.Forbidden(types.SimpleNamespace(status=403, reason="Forbidden"), "Missing Permissions")
 
-    ok_send, f.n.send = f.n.send, forbidden
+    async def missing(cid):
+        return "ahora_en_directo", ["Send Messages"]
+
+    ok_send, f.n.send, f.n.missing_permissions = f.n.send, forbidden, missing
     run(f.n.tick([tw()], None)); f.clock[0] += 400
     assert run(f.n.tick([tw()], None))["lives"] == []
     f.n.send = ok_send
