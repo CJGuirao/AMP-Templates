@@ -28,6 +28,11 @@ Meta credentials in Fulgencio's AMP config that stay valid long-term and survive
   an expiry date now gives a ⚠️ status, so the daily check posts the warning + guide until it's replaced. The
   Meta guide (`social_help.py`, `/redes-ayuda`) now walks through creating the System User token.
 
+- 2026-12-06: Facebook posted with the new token; Instagram failed "The aspect ratio is not supported" (626x238
+  PNG banner). `clubn_bot/social_images.py` now fits any picture to an Instagram JPEG (4:5..1.91:1, blurred
+  background, nothing cropped), uploads it to WP media once (cached in social_kv `igimg:*`). Logs now show
+  Meta's real error text. Needs Pillow (requirements.txt).
+
 ## Pending
 - Merge the PR (Theodore), then Update + restart FulgenBot in AMP.
 - The running instance won't show the new fields after Update: copy `clubn-ai-botconfig.json` over the

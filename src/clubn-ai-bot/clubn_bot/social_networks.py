@@ -323,7 +323,7 @@ class Router:
                 return await self._postiz_publish(net, full, post)
             return await getattr(self, f"_{net}")(full, post)
         except (PublishError, httpx.HTTPError, ValueError, KeyError) as e:
-            log.warning("%s via %s failed: %s", net, route, type(e).__name__)
+            log.warning("%s via %s failed: %s", net, route, str(e)[:300] or type(e).__name__)
             return Result(False, route, str(e)[:300] or type(e).__name__)
 
     # ----- Postiz -----

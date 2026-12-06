@@ -710,3 +710,31 @@ def test_guides_are_numbered_fit_discord_and_meta_is_sent_once():
     for net in GUIDES:
         text = guides_for([net])[0]
         assert len(text) < 2000 and "\n1. " in text and "AMP" in text or net == "tiktok"
+
+
+# ---------- pictures for Instagram ----------
+
+def _png(w: int, h: int) -> bytes:
+    import io
+    from PIL import Image
+    out = io.BytesIO()
+    Image.new("RGBA", (w, h), (200, 30, 30, 255)).save(out, "PNG")
+    return out.getvalue()
+
+
+def test_wide_png_banner_is_fitted_to_an_instagram_jpeg():
+    import io
+    from PIL import Image
+    from clubn_bot.social_images import MAX_RATIO, MIN_RATIO, instagram_ready
+    for w, h in ((626, 238), (300, 1200), (900, 900)):
+        img = Image.open(io.BytesIO(instagram_ready(_png(w, h))))
+        assert img.format == "JPEG" and img.width >= 320 and MIN_RATIO - 0.01 <= img.width / img.height <= MAX_RATIO + 0.01
+
+
+def test_good_jpeg_is_left_alone():
+    import io
+    from PIL import Image
+    from clubn_bot.social_images import instagram_ready
+    out = io.BytesIO()
+    Image.new("RGB", (1080, 1080)).save(out, "JPEG")
+    assert instagram_ready(out.getvalue()) is None and instagram_ready(b"not an image") is None

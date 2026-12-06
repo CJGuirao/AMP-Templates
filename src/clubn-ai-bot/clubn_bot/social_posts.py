@@ -25,6 +25,7 @@ Off by default (SOCIAL_ENABLED). While SOCIAL_DRY_RUN is on (the default) the wh
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import datetime as dt
 import html
 import io
@@ -39,9 +40,11 @@ from typing import Any, Callable
 from urllib.parse import parse_qs, urlsplit
 
 import discord
+import httpx
 from discord import app_commands
 from pydantic import BaseModel, Field, create_model
 
+from .social_images import instagram_ready
 from .social_help import guide, guides_for, needs_human
 from .social_networks import (EMOJI, LABEL, LIMIT, NEEDS_IMAGE, Post, Result, Router, Settings, body_limit,
                               final_text, fit, length)
@@ -435,6 +438,28 @@ class Social:
         except (discord.HTTPException, RuntimeError) as e:
             log.info("could not send the social setup guide: %s", e)
 
+    async def instagram_image(self, url: str) -> str:
+        """The picture as Instagram accepts it (JPEG, 4:5 to 1.91:1): fitted and copied to WordPress when
+        needed, once per picture. Falls back to the original URL, which then gets Meta's own error."""
+        key = "igimg:" + hashlib.sha256(url.encode()).hexdigest()[:24]
+        if cached := self.store.kv_get(key):
+            return cached
+        try:
+            async with httpx.AsyncClient(timeout=30, follow_redirects=True) as c:
+                r = await c.get(url)
+            fixed = instagram_ready(r.content) if r.status_code == 200 else None
+            if fixed is None or self.wp is None:
+                return url
+            media = await self.wp._req("POST", "media", content=fixed, headers={
+                "Content-Type": "image/jpeg",
+                "Content-Disposition": f'attachment; filename="redes-instagram-{key[6:18]}.jpg"'})
+            self.store.kv_set(key, media["source_url"])
+            log.info("social: picture fitted for Instagram: %s", media["source_url"])
+            return media["source_url"]
+        except Exception as e:  # noqa: BLE001 - never block the other networks
+            log.warning("social: could not fit the picture for Instagram: %s", e)
+            return url
+
     # ----- publishing (only from the ✅ button) -----
     async def publish(self, pid: int, mod: discord.abc.User) -> tuple[dict, list[str]]:
         async with self.lock(pid):
@@ -444,7 +469,10 @@ class Social:
             for n in row["networks"]:
                 if results.get(n, {}).get("ok"):
                     continue
-                res: Result = await self.router.publish(n, row["texts"].get(n, ""), post)
+                p = post
+                if n == "instagram" and post.image_url and not self.s.dry_run:
+                    p = Post(post.title, post.summary, post.url, await self.instagram_image(post.image_url))
+                res: Result = await self.router.publish(n, row["texts"].get(n, ""), p)
                 results[n] = res.as_dict()
                 row = self.store.save(pid, results=results)  # saved after each one: never posted twice
                 lines.append(f"{EMOJI[n]} {LABEL[n]}: {'✅' if res.ok else ('📋' if res.route == 'manual' else '⚠️')} "

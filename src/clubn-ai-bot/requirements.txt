@@ -7,3 +7,4 @@ anthropic>=0.75,<1
 beautifulsoup4>=4.12,<5
 pydantic>=2.7,<3
 tzdata
+Pillow>=10,<14  # fits pictures to Instagram's sizes
