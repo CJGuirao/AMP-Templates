@@ -22,6 +22,12 @@ Meta credentials in Fulgencio's AMP config that stay valid long-term and survive
   warns, and on demand with `/redes-ayuda <red>`. Content problems (too long, no picture) get no guide.
 - README "Facebook Page and Instagram" steps updated. Tests in `tests/test_social.py` (136 pass).
 
+- 2026-12-06: Theodore still had to re-paste the token daily (a person's token without App ID/Secret in the
+  instance gives a Page token that expires). Fix: `ensure_meta_token()` accepts a **System User** token
+  (Business settings, expiration Never; no exchange needed) and derives the Page token from it; any token with
+  an expiry date now gives a ⚠️ status, so the daily check posts the warning + guide until it's replaced. The
+  Meta guide (`social_help.py`, `/redes-ayuda`) now walks through creating the System User token.
+
 ## Pending
 - Merge the PR (Theodore), then Update + restart FulgenBot in AMP.
 - The running instance won't show the new fields after Update: copy `clubn-ai-botconfig.json` over the

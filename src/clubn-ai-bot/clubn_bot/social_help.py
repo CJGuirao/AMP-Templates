@@ -14,17 +14,20 @@ RESTART = "Pulsa **Restart** en FulgenBot (arriba en AMP) y espera a que diga *R
 CHECK = "En Discord escribe `/redes-estado`: {what}"
 
 GUIDES: dict[str, list[str]] = {
-    "meta": [  # Facebook and Instagram share one token
-        "Abre <https://developers.facebook.com/tools/explorer/> con tu Facebook (el que administra la Página del Club).",
-        "A la derecha, en **Meta App**, elige **FulgenBot**.",
-        "Justo debajo, en **User or Page**, elige **User Token** (Usuario). No elijas la Página.",
-        "En **Permissions** añade, uno a uno: `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, "
-        "`instagram_basic`, `instagram_content_publish`, `business_management`.",
-        "Pulsa **Generate Access Token**, acepta todo en la ventana de Facebook y copia el token (botón de copiar).",
-        AMP + " y pega el token en **Meta Page Token**. Pulsa fuera del campo para que se guarde.",
-        "Solo si **Meta App ID** o **Meta App Secret** están vacíos: abre <https://developers.facebook.com/apps>, "
-        "entra en **FulgenBot** > **App settings** > **Basic**, copia **App ID** y **App Secret** (pulsa *Show*) "
-        "en esos dos campos.",
+    "meta": [  # Facebook and Instagram share one token: a System User token, which never expires
+        "Abre <https://business.facebook.com/settings> con tu Facebook y, arriba a la izquierda, elige el "
+        "portfolio **Clubenye**.",
+        "En el menú: **Users** (Usuarios) > **System users** (Usuarios del sistema). Si ya hay uno llamado "
+        "**FulgenBot**, haz clic en él y salta al paso 5.",
+        "Pulsa **Add** (Añadir), nombre `FulgenBot`, rol **Admin**, y **Create system user**.",
+        "Con **FulgenBot** seleccionado: **Assign assets** (Asignar activos) > **Pages** > la Página del Club > "
+        "activa **Full control** > **Save**. Repite con **Apps** > **FulgenBot** > **Full control**.",
+        "Pulsa **Generate new token** (Generar identificador). App: **FulgenBot**. Caducidad (*Token expiration*): "
+        "**Never** (Nunca).",
+        "Marca estos permisos: `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, "
+        "`instagram_basic`, `instagram_content_publish`, `business_management`. Pulsa **Generate token** y "
+        "copia el token (solo se ve una vez).",
+        AMP + " y pega el token en **Meta Page Token** (borra el anterior). Pulsa fuera del campo para que se guarde.",
         RESTART,
         CHECK.format(what="la línea **Meta** debe decir *no caduca*. Después vuelve a pulsar ✅ en la tarjeta."),
     ],

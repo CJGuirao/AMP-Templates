@@ -178,6 +178,12 @@ channel when the token needs a person. Moderators can also ask for a guide any t
    Debugger. A new token pasted in AMP always replaces the stored one. The Page token still stops working if
    the admin who made it changes their Facebook password, loses the Page role or removes the app: paste a new
    user token then.
+   **Recommended, never expires:** a *System User* token instead of a person's token. Business settings
+   (business.facebook.com/settings) > Users > System users > Add (Admin) > Assign assets: the Page and the
+   app with full control > Generate new token, app FulgenBot, expiration **Never**, the permissions above.
+   Paste it as *Meta Page Token*; the bot gets the Page token from it (no App ID/Secret needed) and it does
+   not depend on anyone's Facebook password. When any Meta token has an expiry date, the daily check warns
+   the moderators (with the guide) every day until it is replaced. `/redes-ayuda` has the same steps in Spanish.
 5. Meta may require the app to be in Live mode (and App Review for those permissions) before posts are
    public. If a test post only shows to you, that is why.
 
