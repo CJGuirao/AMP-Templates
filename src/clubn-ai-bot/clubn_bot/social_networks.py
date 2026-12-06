@@ -473,32 +473,37 @@ class Router:
         info = await self._debug_token(current)
         if (self._get("meta_src") == src and info.get("is_valid") and info.get("type") == "PAGE"
                 and not info.get("expires_at")):
-            return self._meta_status("ok", info)
-        # (Re)build from the AMP value: the user token behind it, made long-lived, gives the Page token.
-        user = self._get("meta_user_token") if self._get("meta_src") == src else None
+            return self._meta_status(info)
+        # (Re)build from the AMP value. A System User token (Business settings) never expires; a person's
+        # user token is first made long-lived. Either one then gives the Page token.
         base = info if current == self.s.meta_token else await self._debug_token(self.s.meta_token)
-        if base.get("type") == "USER" or not base:
-            user = user or self.s.meta_token
-        elif base.get("type") == "PAGE" and not base.get("expires_at") and base.get("is_valid"):
+        kind = base.get("type")
+        if not base:
+            return ("⚠️ Meta no reconoce el token (caducado o borrado): pon uno nuevo en AMP (Meta Page Token), "
+                    "mejor uno de usuario del sistema, que no caduca")
+        if kind == "PAGE" and base.get("is_valid") and not base.get("expires_at"):
             self._store_meta(src, self.s.meta_token, None)  # already a lasting Page token
-            return self._meta_status("ok", base)
-        if not info and not base:
-            return "⚠️ Meta no reconoce el token (¿caducado?): pon el App ID y App Secret en AMP o un token nuevo"
-        if user:
-            longer = await self._long_lived(user) or user
-            r = await self.http.get(self._graph(page), params={"fields": "access_token", "access_token": longer})
+            return self._meta_status(base)
+        if kind in ("USER", "SYSTEM_USER") and base.get("is_valid"):
+            user = self._get("meta_user_token") if self._get("meta_src") == src else None
+            if not user:
+                user = self.s.meta_token
+                if kind == "USER" and base.get("expires_at"):
+                    user = await self._long_lived(user) or user
+            r = await self.http.get(self._graph(page), params={"fields": "access_token", "access_token": user})
             if r.status_code == 200 and r.json().get("access_token"):
                 tok = r.json()["access_token"]
-                self._store_meta(src, tok, longer)
-                info = await self._debug_token(tok)
-                log.info("Meta: Page token renewed (expires_at=%s)", info.get("expires_at"))
-                return self._meta_status("renovado", info)
-            if base.get("type") == "USER":
-                log.warning("Meta: could not get the Page token (%s)", _err(r, "Meta"))
-        if base.get("type") == "PAGE" and base.get("is_valid"):
-            return self._meta_status("caduca", base)  # a Page token from a short-lived user token
+                self._store_meta(src, tok, user)
+                info = await self._debug_token(tok) or {"type": "PAGE", "is_valid": True}
+                log.info("Meta: Page token stored (from %s, expires_at=%s)", kind, info.get("expires_at"))
+                return self._meta_status(info)
+            log.warning("Meta: could not get the Page token (%s)", _err(r, "Meta"))
+            return ("⚠️ con ese token no se puede publicar en la Página: comprueba que la Página está asignada "
+                    "al usuario del sistema (o que eres administrador) y que tiene los permisos")
+        if base.get("is_valid"):
+            return self._meta_status(base)  # an expiring token the bot can't extend: warns below
         log.warning("Meta: the token in AMP is not valid; paste a new one in Meta Page Token")
-        return "⚠️ el token de Meta no es válido: pon uno nuevo en AMP (Meta Page Token)"
+        return "⚠️ el token de Meta ya no vale: pon uno nuevo en AMP (Meta Page Token)"
 
     def _store_meta(self, src: str, page_token: str, user_token: str | None) -> None:
         self._set("meta_page_token", page_token)
@@ -506,14 +511,15 @@ class Router:
         self._set("meta_src", src)
 
     @staticmethod
-    def _meta_status(state: str, info: dict) -> str:
+    def _meta_status(info: dict, now: float | None = None) -> str:
+        """'no caduca' when all is well; a ⚠️ warning (sent to the mods with the fix guide) when it will expire."""
         exp = info.get("expires_at") or 0
-        when = "no caduca" if not exp else "caduca el " + dt.datetime.fromtimestamp(exp, dt.timezone.utc).strftime(
-            "%d/%m/%Y %H:%M UTC")
-        if state == "caduca":
-            return (f"⚠️ token de Página que {when}: pon el App ID y App Secret de Meta en AMP para que el bot "
-                    "lo cambie por uno que no caduca, o pega un token nuevo")
-        return f"token de Página {'renovado, ' if state == 'renovado' else ''}{when}"
+        if not exp:
+            return "token de Página: no caduca"
+        when = dt.datetime.fromtimestamp(exp, dt.timezone.utc).strftime("%d/%m/%Y %H:%M UTC")
+        days = (exp - (now or time.time())) / 86400
+        return (f"⚠️ el token de Meta caduca el {when} (en {max(days, 0):.0f} días). Para que no caduque nunca, "
+                "pon en AMP un token de usuario del sistema (`/redes-ayuda` Facebook e Instagram)")
 
     async def _facebook(self, full: str, post: Post) -> Result:
         tok, page = self.meta_token(), self.s.facebook_page_id

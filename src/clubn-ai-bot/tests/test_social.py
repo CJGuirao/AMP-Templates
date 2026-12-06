@@ -216,7 +216,8 @@ def meta_handler(tokens: dict, calls: list):
     return h
 
 
-META_TOKENS = {"short-user": {"type": "USER", "is_valid": True, "expires_at": 1},
+META_TOKENS = {"system-user": {"type": "SYSTEM_USER", "is_valid": True, "expires_at": 0},
+               "short-user": {"type": "USER", "is_valid": True, "expires_at": 1},
                "long-user": {"type": "USER", "is_valid": True, "expires_at": 2},
                "page-never": {"type": "PAGE", "is_valid": True, "expires_at": 0},
                "page-short": {"type": "PAGE", "is_valid": True, "expires_at": 1795000000}}
@@ -253,7 +254,20 @@ def test_meta_lasting_page_token_is_kept_as_is():
 def test_meta_expiring_page_token_without_app_secret_warns():
     r, _ = router(meta_settings("page-short", app=False), meta_handler(META_TOKENS, []))
     status = run(r.ensure_meta_token())
-    assert status.startswith("⚠️") and "App Secret" in status and r.meta_token() == "page-short"
+    assert status.startswith("⚠️") and "usuario del sistema" in status and r.meta_token() == "page-short"
+
+
+def test_meta_system_user_token_gives_a_never_expiring_page_token_without_exchange():
+    calls: list = []
+    r, _ = router(meta_settings("system-user", app=False), meta_handler(META_TOKENS, calls))
+    assert run(r.ensure_meta_token()) == "token de Página: no caduca"
+    assert r.meta_token() == "page-never" and not any("oauth" in c for c in calls)
+
+
+def test_meta_user_token_without_app_secret_warns_before_it_expires():
+    r, _ = router(meta_settings("short-user", app=False), meta_handler(
+        META_TOKENS | {"page-never": {"type": "PAGE", "is_valid": True, "expires_at": 1795000000}}, []))
+    assert run(r.ensure_meta_token()).startswith("⚠️ el token de Meta caduca")
 
 
 def test_meta_dead_token_warns_and_dry_run_does_nothing():
